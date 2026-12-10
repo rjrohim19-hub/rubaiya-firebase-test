@@ -1,0 +1,82 @@
+
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rubaiya Garments — Firebase Test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:22px;background:linear-gradient(145deg,#050a14,#102342,#08111f);color:#eef4ff;font-family:Arial,sans-serif;display:grid;place-items:center}
+main{width:min(100%,480px);padding:24px;border:1px solid #ffffff24;border-radius:22px;background:#ffffff0d;box-shadow:0 20px 60px #0008}
+h1{font-size:22px;margin:0 0 8px}p{color:#b8c8df;line-height:1.6;font-size:14px}
+label{display:block;margin:16px 0 7px;color:#dce8fa;font-size:14px}
+input{width:100%;padding:13px;border-radius:11px;border:1px solid #ffffff30;background:#071426;color:white;font-size:16px}
+button{width:100%;padding:13px;margin-top:14px;border:0;border-radius:11px;background:#438bff;color:white;font-weight:700;font-size:15px}
+button.secondary{background:#263b59}
+.status{padding:13px;border-radius:11px;background:#061323;margin-top:14px;min-height:48px;white-space:pre-wrap;line-height:1.5;font-size:14px}
+.small{font-size:12px;color:#8fa6c4}
+</style>
+</head>
+<body>
+<main>
+<h1>Rubaiya Garments</h1>
+<p>Firebase সংযোগ পরীক্ষার আলাদা পেজ। এটি শুধু Admin Login এবং Firestore-এ পণ্যের তালিকা পড়ার পরীক্ষা করবে। কোনো অর্ডার বা পণ্য তৈরি/পরিবর্তন/মুছবে না।</p>
+<label for="email">Admin Email</label>
+<input id="email" type="email" value="rjrohim19@gmail.com" autocomplete="username">
+<label for="password">নতুন পাসওয়ার্ড</label>
+<input id="password" type="password" placeholder="নিজের নতুন পাসওয়ার্ড লিখুন" autocomplete="current-password">
+<button id="loginBtn">১. Admin Login পরীক্ষা</button>
+<button id="dbBtn" class="secondary" disabled>২. Firestore সংযোগ পরীক্ষা</button>
+<button id="logoutBtn" class="secondary" disabled>Logout</button>
+<div class="status" id="status">অপেক্ষায় আছে। প্রথমে Admin Login পরীক্ষা করুন।</div>
+<p class="small">নিরাপত্তা: পাসওয়ার্ড এই পেজে সংরক্ষণ করা হয় না। কারও সঙ্গে শেয়ার করবেন না।</p>
+</main>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script>
+const FIREBASE_CONFIG={
+ apiKey:"AIzaSyCglE3DRfcTJEkOIHWcPmFsCA9DerbTWx8",
+ authDomain:"smart-business-manager-96f1e.firebaseapp.com",
+ projectId:"smart-business-manager-96f1e",
+ messagingSenderId:"136230659468",
+ appId:"1:136230659468:web:7f2b37a273d9a4b1a7e2a9"
+};
+const $=id=>document.getElementById(id);
+const status=(msg)=>$("status").textContent=msg;
+let auth=null,db=null,currentUser=null;
+try{
+ if(!firebase.apps.length)firebase.initializeApp(FIREBASE_CONFIG);
+ auth=firebase.auth();db=firebase.firestore();
+ status("Firebase SDK লোড হয়েছে। এখন Admin Login পরীক্ষা করুন।");
+}catch(e){status("Firebase চালু করা যায়নি: "+e.message);}
+$("loginBtn").addEventListener("click",async()=>{
+ const email=$("email").value.trim(),password=$("password").value;
+ if(!email||!password){status("ইমেইল ও নতুন পাসওয়ার্ড লিখুন।");return;}
+ $("loginBtn").disabled=true;status("লগইন পরীক্ষা চলছে...");
+ try{
+  const result=await auth.signInWithEmailAndPassword(email,password);
+  currentUser=result.user;
+  status("সফল! Admin Login হয়েছে।\nইমেইল: "+currentUser.email+"\nএখন Firestore পরীক্ষা বাটনে চাপ দিন।");
+  $("dbBtn").disabled=false;$("logoutBtn").disabled=false;
+ }catch(e){
+  status("লগইন ব্যর্থ হয়েছে।\nকোড: "+e.code+"\nবিস্তারিত: "+e.message+"\n\nপাসওয়ার্ড ঠিক আছে কি না এবং Firebase Authentication সেটিংস পরীক্ষা করতে হবে।");
+ }finally{$("loginBtn").disabled=false;}
+});
+$("dbBtn").addEventListener("click",async()=>{
+ if(!currentUser){status("আগে Admin Login করুন।");return;}
+ $("dbBtn").disabled=true;status("Firestore থেকে storeProducts পড়ার পরীক্ষা চলছে...");
+ try{
+  const snap=await db.collection("storeProducts").limit(1).get();
+  status("Firestore সংযোগ সফল!\nAdmin: "+currentUser.email+"\nstoreProducts পড়া: অনুমোদিত\nপাওয়া পণ্যের নমুনা: "+snap.size+"\n\nএটি শুধু ডেটা পড়েছে, কোনো কিছু পরিবর্তন করেনি।");
+ }catch(e){
+  status("Login সফল, কিন্তু Firestore পরীক্ষা ব্যর্থ।\nকোড: "+e.code+"\nবিস্তারিত: "+e.message);
+ }finally{$("dbBtn").disabled=false;}
+});
+$("logoutBtn").addEventListener("click",async()=>{
+ try{await auth.signOut();currentUser=null;$("dbBtn").disabled=true;$("logoutBtn").disabled=true;status("Logout সফল হয়েছে।");}
+ catch(e){status("Logout সমস্যা: "+e.message);}
+});
+</script>
+</body>
+</html>
